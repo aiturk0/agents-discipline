@@ -3,8 +3,9 @@
 
 What it checks:
   - Markdown files that start with '---' have front matter that parses as YAML.
-    Agent and skill files (agents at repo root or in agents/, SKILL.md files)
-    must also have a non-empty 'name' and 'description'.
+    SKILL.md files, and files matching a pattern in ci/needs-name.txt (one glob
+    per line, relative to the repo root), must also have a non-empty 'name' and
+    'description'. claude-agents lists '*.md' there, so it works under any folder name.
   - Python files compile.
   - Shell scripts pass 'bash -n' (syntax only); files ending in .test.sh are run.
   - JSON files parse.
@@ -40,11 +41,17 @@ def front_matter(text):
     return yaml.safe_load(text[4:end]) or {}
 
 
+NEEDS_NAME_FILE = ROOT / "ci" / "needs-name.txt"
+NEEDS_NAME_GLOBS = [line.strip() for line in NEEDS_NAME_FILE.read_text().splitlines()
+                    if line.strip() and not line.startswith("#")] if NEEDS_NAME_FILE.exists() else []
+
+
 def is_agent_or_skill(path):
     rel = path.relative_to(ROOT)
-    if path.name in NEEDS_NAME:
-        return True
-    return ROOT.name == "claude-agents" and path.suffix == ".md" and path.name != "README.md"
+    if path.name in NEEDS_NAME or path.name == "README.md":
+        return path.name in NEEDS_NAME
+    return any(rel.match(pattern) and len(rel.parts) == len(pathlib.PurePath(pattern).parts)
+               for pattern in NEEDS_NAME_GLOBS)
 
 
 problems = []
